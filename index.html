@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WiFi Control Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-4xl bg-white shadow-2xl rounded-2xl p-8">
+    <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">WiFi Remote Control Dashboard</h1>
+
+    <!-- STATUS CARD -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <div class="p-6 bg-blue-50 rounded-xl shadow">
+        <h2 class="text-xl font-semibold mb-3">Device Status</h2>
+        <p id="deviceStatus" class="text-lg font-medium text-green-600">Loading...</p>
+        <p class="text-gray-600 text-sm mt-2">Updated every 5 seconds</p>
+      </div>
+
+      <div class="p-6 bg-purple-50 rounded-xl shadow">
+        <h2 class="text-xl font-semibold mb-3">WiFi Info</h2>
+        <p class="text-gray-700 text-sm">Connected WiFi: <span id="wifiName" class="font-semibold">---</span></p>
+        <p class="text-gray-700 text-sm">Internet Active: <span id="wifiActive" class="font-semibold">---</span></p>
+        <p class="text-gray-700 text-sm">Last Command: <span id="lastCommand" class="font-semibold">---</span></p>
+      </div>
+    </div>
+
+    <!-- ACTION CARD -->
+    <div class="p-6 bg-gray-50 rounded-xl shadow mb-8">
+      <h2 class="text-xl font-semibold mb-4">Actions</h2>
+      <div class="flex gap-4">
+        <button id="runScriptBtn" class="flex-1 bg-red-600 text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition">Run Disable Script</button>
+        <button id="resetBtn" class="flex-1 bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition">Reset Internet</button>
+      </div>
+    </div>
+
+    <!-- LOG AREA -->
+    <div class="p-6 bg-black rounded-xl shadow text-green-400 font-mono text-sm h-48 overflow-y-auto" id="logBox">
+      Logs will appear here...
+    </div>
+  </div>
+
+  <script>
+    // ---------------- Firebase Initialization ----------------
+    const firebaseConfig = {
+      apiKey: "AIzaSyCetF4NBbnQEJmeHc2-6u51ijEChB4BuWQ",
+      authDomain: "wifi-controller-1247a.firebaseapp.com",
+      databaseURL: "https://wifi-controller-1247a-default-rtdb.firebaseio.com",
+      projectId: "wifi-controller-1247a",
+      storageBucket: "wifi-controller-1247a.appspot.com",
+      messagingSenderId: "138639826208",
+      appId: "1:138639826208:web:f190cd862f26bb3e7b8b45",
+      measurementId: "G-RYC6638DST"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ---------------- Helper Functions ----------------
+    function addLog(message) {
+      const logBox = document.getElementById("logBox");
+      const time = new Date().toLocaleTimeString();
+      logBox.innerHTML += `\n[${time}] ${message}`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // Fetch status from Firebase
+    function fetchStatus() {
+      db.ref("status").get().then(snapshot => {
+        const data = snapshot.val();
+        if(data) {
+          document.getElementById("deviceStatus").textContent = data.device_online ? "Online" : "Offline";
+          document.getElementById("wifiName").textContent = data.ssid || "---";
+          document.getElementById("wifiActive").textContent = data.internet_active ? "Yes" : "No";
+          document.getElementById("lastCommand").textContent = data.last_command_status || "---";
+
+          addLog(`Status: Online=${data.device_online}, SSID=${data.ssid}, Internet=${data.internet_active}, LastCommand=${data.last_command_status}`);
+        }
+      });
+    }
+
+    // Update command in Firebase
+    function sendCommand(run) {
+      db.ref("command").update({ run: run });
+      addLog(run ? "Command sent: Run disable script" : "Command sent: Reset internet");
+    }
+
+    // ---------------- Event Listeners ----------------
+    document.getElementById("runScriptBtn").addEventListener("click", () => sendCommand(true));
+    document.getElementById("resetBtn").addEventListener("click", () => sendCommand(false));
+
+    // ---------------- Auto-update ----------------
+    fetchStatus(); // initial fetch
+    setInterval(fetchStatus, 5000); // every 5 seconds
+  </script>
+</body>
+</html>
