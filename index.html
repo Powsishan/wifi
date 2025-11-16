@@ -36,6 +36,7 @@
       <div class="flex gap-4">
         <button id="runScriptBtn" class="flex-1 bg-red-600 text-white py-3 rounded-xl font-semibold hover:bg-red-700 transition">Run Disable Script</button>
         <button id="resetBtn" class="flex-1 bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition">Reset Internet</button>
+        <button id="reEnableBtn" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-semibold hover:bg-blue-700 transition">Re-enable WiFi</button>
       </div>
     </div>
 
@@ -69,7 +70,9 @@
       logBox.scrollTop = logBox.scrollHeight;
     }
 
-    // Fetch status from Firebase
+    // Keep track of last status to reduce log spam
+    let lastStatus = {};
+
     function fetchStatus() {
       db.ref("status").get().then(snapshot => {
         const data = snapshot.val();
@@ -79,20 +82,35 @@
           document.getElementById("wifiActive").textContent = data.internet_active ? "Yes" : "No";
           document.getElementById("lastCommand").textContent = data.last_command_status || "---";
 
-          addLog(`Status: Online=${data.device_online}, SSID=${data.ssid}, Internet=${data.internet_active}, LastCommand=${data.last_command_status}`);
+          // Enable/disable buttons based on command running
+          const running = data.last_command_status === "running";
+          document.getElementById("runScriptBtn").disabled = running;
+          document.getElementById("resetBtn").disabled = running;
+          document.getElementById("reEnableBtn").disabled = running;
+
+          // Log only if status changed
+          if(JSON.stringify(data) !== JSON.stringify(lastStatus)) {
+            addLog(`Status: Online=${data.device_online}, SSID=${data.ssid}, Internet=${data.internet_active}, LastCommand=${data.last_command_status}`);
+            lastStatus = data;
+          }
         }
       });
     }
 
-    // Update command in Firebase
     function sendCommand(run) {
       db.ref("command").update({ run: run });
       addLog(run ? "Command sent: Run disable script" : "Command sent: Reset internet");
     }
 
+    function reEnableWiFi() {
+      db.ref("command").update({ reenable: true });
+      addLog("Command sent: Re-enable WiFi");
+    }
+
     // ---------------- Event Listeners ----------------
     document.getElementById("runScriptBtn").addEventListener("click", () => sendCommand(true));
     document.getElementById("resetBtn").addEventListener("click", () => sendCommand(false));
+    document.getElementById("reEnableBtn").addEventListener("click", reEnableWiFi);
 
     // ---------------- Auto-update ----------------
     fetchStatus(); // initial fetch
